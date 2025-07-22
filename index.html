@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reading Schedule Tracker</title>
+  <style>
+    :root {
+      --primary: #6366f1;
+      --background: #f8fafc;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--background);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background-color: var(--card);
+      border-radius: 1rem;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+      max-width: 500px;
+      width: 100%;
+      margin-bottom: 2rem;
+      transition: transform 0.3s ease;
+    }
+
+    .card.animate {
+      animation: popIn 0.4s ease-in-out;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    label {
+      display: block;
+      margin: 1rem 0 0.3rem;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.6rem;
+      font-size: 1rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.5rem;
+      background: #f9fafb;
+    }
+
+    button {
+      margin-top: 1.5rem;
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      color: #fff;
+      background-color: var(--primary);
+      border: none;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    button:hover {
+      background-color: #4f46e5;
+    }
+
+    .status {
+      margin-top: 1rem;
+      font-weight: 500;
+      font-size: 1rem;
+      animation: fadeIn 0.5s ease-in-out;
+    }
+
+    .highlight {
+      font-weight: bold;
+      color: var(--primary);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+  <h1>📘 Reading Schedule Tracker</h1>
+  <div class="card animate">
+    <h2>Step 1: Set Schedule</h2>
+    <label>Total Pages:
+      <input type="number" id="totalPages" />
+    </label>
+    <label>Remaining Days:
+      <input type="number" id="remainingDays" />
+    </label>
+    <button onclick="saveSchedule()">Save Schedule</button>
+    <div id="scheduleResult" class="status"></div>
+  </div>
+
+  <div class="card animate" id="trackingCard" style="display: none;">
+    <h2>Step 2: Track Progress</h2>
+    <label>Today is Day:
+      <input type="number" id="currentDay" />
+    </label>
+    <label>You have reached Page:
+      <input type="number" id="currentPage" />
+    </label>
+    <button onclick="checkProgress()">Check Progress</button>
+    <div id="progressResult" class="status"></div>
+  </div>
+
+  <script>
+    function saveSchedule() {
+      const totalPages = parseInt(document.getElementById('totalPages').value);
+      const remainingDays = parseInt(document.getElementById('remainingDays').value);
+      if (totalPages > 0 && remainingDays > 0) {
+        const perDay = totalPages / remainingDays;
+        document.cookie = `totalPages=${totalPages}`;
+        document.cookie = `remainingDays=${remainingDays}`;
+        document.getElementById('scheduleResult').innerText = `📖 You should read about ${perDay.toFixed(2)} pages per day.`;
+        document.getElementById('trackingCard').style.display = 'block';
+      }
+    }
+
+    function getCookie(name) {
+      const value = `; ${document.cookie}`;
+      const parts = value.split(`; ${name}=`);
+      if (parts.length === 2) return parseInt(parts.pop().split(';').shift());
+    }
+
+    function triggerConfetti() {
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 }
+      });
+    }
+
+    function checkProgress() {
+      const currentDay = parseInt(document.getElementById('currentDay').value);
+      const currentPage = parseInt(document.getElementById('currentPage').value);
+      const totalPages = getCookie('totalPages');
+      const remainingDays = getCookie('remainingDays');
+
+      if (totalPages && remainingDays && currentDay > 0 && currentPage >= 0) {
+        const dailyGoal = totalPages / remainingDays;
+        const expectedPage = currentDay * dailyGoal;
+        const actualPerDay = currentPage / currentDay;
+        const projectedTotalDays = totalPages / actualPerDay;
+        const daysDifference = projectedTotalDays - remainingDays;
+
+        let aheadBehindText = '';
+        if (currentPage > expectedPage) {
+          aheadBehindText = `✅ You're ahead by <span class="highlight">${(currentPage - expectedPage).toFixed(1)}</span> pages.`;
+          triggerConfetti();
+        } else if (currentPage < expectedPage) {
+          aheadBehindText = `⚠️ You're behind by <span class="highlight">${(expectedPage - currentPage).toFixed(1)}</span> pages.`;
+        } else {
+          aheadBehindText = `🎯 You're right on track.`;
+        }
+
+        let projectionText = `📊 You're averaging <span class="highlight">${actualPerDay.toFixed(2)}</span> pages/day. `;
+        if (daysDifference < 0) {
+          projectionText += `At this pace, you'll finish <span class="highlight">${Math.abs(daysDifference).toFixed(1)}</span> days early.`;
+        } else if (daysDifference > 0) {
+          projectionText += `At this pace, you'll finish <span class="highlight">${Math.abs(daysDifference).toFixed(1)}</span> days late.`;
+        } else {
+          projectionText += `You'll finish exactly on time.`;
+        }
+
+        const resultContainer = document.getElementById('progressResult');
+        resultContainer.innerHTML = `<div>${aheadBehindText}</div><div style="margin-top: 0.5rem;">${projectionText}</div>`;
+      }
+    }
+
+    window.onload = function () {
+      const totalPages = getCookie('totalPages');
+      const remainingDays = getCookie('remainingDays');
+      if (totalPages && remainingDays) {
+        document.getElementById('totalPages').value = totalPages;
+        document.getElementById('remainingDays').value = remainingDays;
+        const perDay = totalPages / remainingDays;
+        document.getElementById('scheduleResult').innerText = `📖 You should read about ${perDay.toFixed(2)} pages per day.`;
+        document.getElementById('trackingCard').style.display = 'block';
+      }
+    };
+  </script>
+</body>
+</html>
